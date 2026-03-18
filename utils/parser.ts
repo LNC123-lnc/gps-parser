@@ -191,7 +191,7 @@ const WORKER_CODE = `
                         else if (key === 'Speed') speed = parseInt(value) || 0;
                         else if (key === 'UTC Time') timestamp = formatTimestamp(value);
                         else if (key === 'GPS Satellite number') satellites = parseInt(value) || 0;
-                        else if (key === 'Positioning Point Type') {
+                        else if (key === 'Positioning Point Type' || key === 'Positioning Type') {
                             positioningType = value || '00';
                             allAttributes[key] = value;
                         }
