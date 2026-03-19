@@ -136,7 +136,8 @@ export const MapViewer: React.FC<Props> = ({ points, duplicateGroups, onManualAd
     if (points.length === 0) return;
 
     // 1. Draw Polyline immediately (fast)
-    const latLngs = points.map(p => [p.latitude, p.longitude] as L.LatLngExpression);
+    const validPoints = points.filter(p => p.latitude !== 0 || p.longitude !== 0);
+    const latLngs = validPoints.map(p => [p.latitude, p.longitude] as L.LatLngExpression);
     if (latLngs.length > 1) {
         pathRef.current = L.polyline(latLngs, {
             color: highlightDuplicates ? '#cbd5e1' : '#3b82f6',
@@ -158,10 +159,10 @@ export const MapViewer: React.FC<Props> = ({ points, duplicateGroups, onManualAd
 
     const addChunk = () => {
         const chunkMarkers: L.Layer[] = [];
-        const limit = Math.min(index + chunkSize, points.length);
+        const limit = Math.min(index + chunkSize, validPoints.length);
 
         for (let i = index; i < limit; i++) {
-            const point = points[i];
+            const point = validPoints[i];
             const isDup = point.isDuplicate;
 
             let finalColor = getTypeColor(point.positioningType);
@@ -219,9 +220,9 @@ export const MapViewer: React.FC<Props> = ({ points, duplicateGroups, onManualAd
         }
 
         index = limit;
-        setLoadingProgress(Math.min(100, Math.round((index / points.length) * 100)));
+        setLoadingProgress(Math.min(100, Math.round((index / validPoints.length) * 100)));
 
-        if (index < points.length) {
+        if (index < validPoints.length) {
             renderTimeoutRef.current = setTimeout(addChunk, 0); // Next tick
         } else {
             setLoadingProgress(0); // Done
