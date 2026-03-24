@@ -124,50 +124,78 @@ const WORKER_CODE = `
                 const allAttributes = {};
 
                 // --- NMEA Parsing ---
-                if (line.startsWith('$')) {
-                    const parts = line.split(',');
-                    const type = parts[0].substring(3);
+                const dollarIndex = line.indexOf('$');
+                if (dollarIndex !== -1) {
+                    let prefixTimestamp = '';
+                    const prefixMatch = line.match(/^\[(.*?)\]/);
+                    if (prefixMatch) {
+                        prefixTimestamp = prefixMatch[1].replace('_', ' ');
+                    }
 
-                    if (type === 'GGA' && parts.length >= 10) {
-                        const latRaw = parts[2];
-                        const latDir = parts[3];
-                        const lonRaw = parts[4];
-                        const lonDir = parts[5];
-                        const qual = parts[6];
-                        
-                        if (qual !== '0' && latRaw && lonRaw) {
-                            latitude = parseNMEACoord(latRaw, latDir);
-                            longitude = parseNMEACoord(lonRaw, lonDir);
-                            altitude = parseFloat(parts[9]) || 0;
-                            satellites = parseInt(parts[7]) || 0;
-                            timestamp = formatNMEATime(parts[1]); 
-                            positioningType = qual === '1' ? 'GPS' : qual === '2' ? 'DGPS' : qual;
-                            validNMEA = true;
+                    const nmeaPart = line.substring(dollarIndex);
+                    const parts = nmeaPart.split(',');
+                    if (parts[0].length >= 6) {
+                        const type = parts[0].substring(3, 6);
+
+                        if (type === 'GGA' && parts.length >= 10) {
+                            const latRaw = parts[2];
+                            const latDir = parts[3];
+                            const lonRaw = parts[4];
+                            const lonDir = parts[5];
+                            const qual = parts[6];
                             
-                            allAttributes['Raw'] = line;
-                            allAttributes['Protocol'] = 'NMEA-GGA';
-                            allAttributes['Quality'] = qual;
-                            allAttributes['HDOP'] = parts[8];
-                        }
-                    } else if (type === 'RMC' && parts.length >= 10) {
-                        const status = parts[2];
-                        const latRaw = parts[3];
-                        const latDir = parts[4];
-                        const lonRaw = parts[5];
-                        const lonDir = parts[6];
-                        
-                        if (status === 'A' && latRaw && lonRaw) {
-                            latitude = parseNMEACoord(latRaw, latDir);
-                            longitude = parseNMEACoord(lonRaw, lonDir);
-                            const speedKnots = parseFloat(parts[7]) || 0;
-                            speed = Math.round(speedKnots * 1.852); 
-                            timestamp = formatNMEATime(parts[1], parts[9]);
-                            positioningType = 'NMEA';
-                            validNMEA = true;
-                            allAttributes['Raw'] = line;
-                            allAttributes['Protocol'] = 'NMEA-RMC';
-                            allAttributes['Speed(knots)'] = speedKnots.toFixed(1);
-                            allAttributes['Course'] = parts[8];
+                            if (latRaw && lonRaw) {
+                                latitude = parseNMEACoord(latRaw, latDir);
+                                longitude = parseNMEACoord(lonRaw, lonDir);
+                                altitude = parseFloat(parts[9]) || 0;
+                                satellites = parseInt(parts[7]) || 0;
+                                timestamp = prefixTimestamp || formatNMEATime(parts[1]); 
+                                positioningType = qual === '1' ? 'GPS' : qual === '2' ? 'DGPS' : qual === '0' ? 'Invalid' : qual;
+                                validNMEA = true;
+                                
+                                allAttributes['Raw'] = line;
+                                allAttributes['Protocol'] = 'NMEA-GGA';
+                                allAttributes['Quality'] = qual;
+                                allAttributes['HDOP'] = parts[8];
+                            }
+                        } else if (type === 'RMC' && parts.length >= 10) {
+                            const status = parts[2];
+                            const latRaw = parts[3];
+                            const latDir = parts[4];
+                            const lonRaw = parts[5];
+                            const lonDir = parts[6];
+                            
+                            if (latRaw && lonRaw) {
+                                latitude = parseNMEACoord(latRaw, latDir);
+                                longitude = parseNMEACoord(lonRaw, lonDir);
+                                const speedKnots = parseFloat(parts[7]) || 0;
+                                speed = Math.round(speedKnots * 1.852); 
+                                timestamp = prefixTimestamp || formatNMEATime(parts[1], parts[9]);
+                                positioningType = status === 'A' ? 'Active' : 'Void';
+                                validNMEA = true;
+                                allAttributes['Raw'] = line;
+                                allAttributes['Protocol'] = 'NMEA-RMC';
+                                allAttributes['Speed(knots)'] = speedKnots.toFixed(1);
+                                allAttributes['Course'] = parts[8];
+                                allAttributes['Status'] = status;
+                            }
+                        } else if (type === 'GLL' && parts.length >= 7) {
+                            const latRaw = parts[1];
+                            const latDir = parts[2];
+                            const lonRaw = parts[3];
+                            const lonDir = parts[4];
+                            const status = parts[6];
+                            
+                            if (latRaw && lonRaw) {
+                                latitude = parseNMEACoord(latRaw, latDir);
+                                longitude = parseNMEACoord(lonRaw, lonDir);
+                                timestamp = prefixTimestamp || formatNMEATime(parts[5]);
+                                positioningType = status === 'A' ? 'Active' : 'Void';
+                                validNMEA = true;
+                                allAttributes['Raw'] = line;
+                                allAttributes['Protocol'] = 'NMEA-GLL';
+                                allAttributes['Status'] = status;
+                            }
                         }
                     }
                 }
