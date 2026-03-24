@@ -103,6 +103,7 @@ const App: React.FC = () => {
   const [selectedColumns, setSelectedColumns] = useState<Set<string>>(new Set());
   const [showColumnSelector, setShowColumnSelector] = useState(false);
   const [isInputCollapsed, setIsInputCollapsed] = useState(false);
+  const [isDragActive, setIsDragActive] = useState(false);
   
   // Navigation Tab State
   const [activeTab, setActiveTab] = useState<'data' | 'map'>('data');
@@ -204,10 +205,7 @@ const App: React.FC = () => {
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processFile = async (file: File) => {
     setIsLoading(true);
     try {
       let text = '';
@@ -222,6 +220,31 @@ const App: React.FC = () => {
       setStatusMsg({ type: 'error', text: 'Failed to read file.' });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await processFile(file);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragActive(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragActive(false);
+  };
+
+  const handleDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setIsDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      await processFile(file);
     }
   };
 
@@ -415,10 +438,19 @@ const App: React.FC = () => {
                 <div className="p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <div className="space-y-4">
-                             <label className="block border-2 border-dashed border-slate-300 rounded-lg h-32 flex flex-col items-center justify-center cursor-pointer hover:bg-blue-50 hover:border-blue-400 transition-colors group">
+                            <label 
+                                className={`block border-2 border-dashed rounded-lg h-32 flex flex-col items-center justify-center cursor-pointer transition-colors group ${
+                                    isDragActive ? 'bg-blue-50 border-blue-500' : 'border-slate-300 hover:bg-blue-50 hover:border-blue-400'
+                                }`}
+                                onDragOver={handleDragOver}
+                                onDragLeave={handleDragLeave}
+                                onDrop={handleDrop}
+                            >
                                 <input type="file" className="hidden" accept=".csv,.txt,.xlsx" onChange={handleFileUpload} />
-                                <FileText className="text-slate-400 group-hover:text-blue-500 mb-2" size={24} />
-                                <span className="text-sm font-medium text-slate-600 group-hover:text-blue-600">Upload Excel/CSV/Text</span>
+                                <FileText className={`mb-2 ${isDragActive ? 'text-blue-500' : 'text-slate-400 group-hover:text-blue-500'}`} size={24} />
+                                <span className={`text-sm font-medium ${isDragActive ? 'text-blue-600' : 'text-slate-600 group-hover:text-blue-600'}`}>
+                                    {isDragActive ? 'Drop file here' : 'Upload Excel/CSV/Text or Drag & Drop'}
+                                </span>
                             </label>
                             
                             <div className="flex gap-2">
@@ -462,13 +494,18 @@ const App: React.FC = () => {
                         </div>
                         
                         <textarea
-                            className="w-full h-full min-h-[160px] p-3 text-xs font-mono border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none bg-slate-50"
-                            placeholder="Paste raw data here..."
+                            className={`w-full h-full min-h-[160px] p-3 text-xs font-mono border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none resize-none transition-colors ${
+                                isDragActive ? 'bg-blue-50 border-blue-500' : 'bg-slate-50 border-slate-200'
+                            }`}
+                            placeholder="Paste raw data here or drag & drop a file..."
                             value={inputText}
                             onChange={(e) => {
                                 setInputText(e.target.value);
                                 rawContentRef.current = e.target.value;
                             }}
+                            onDragOver={handleDragOver}
+                            onDragLeave={handleDragLeave}
+                            onDrop={handleDrop}
                         />
                     </div>
                 </div>
